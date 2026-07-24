@@ -432,7 +432,7 @@
         function update() {
             if (!gameRunning) return;
 
-            redPlayers.forEach(p => {
+            redPlayers.exports = redPlayers.forEach(p => {
                 p.x += p.vx;
                 p.y += p.vy;
                 p.vx *= 0.92;
@@ -466,25 +466,45 @@
                 ball.vx *= 0.96; 
                 ball.vy *= 0.96;
 
+                // Red team: Goal is on the right. Forward means moving right (positive velocity). Backward means moving left (negative velocity).
                 redPlayers.forEach(p => {
                     let dx = ball.x - p.x;
                     let dy = ball.y - p.y;
                     let dist = Math.sqrt(dx * dx + dy * dy);
                     if (dist < p.radius + ball.radius) {
-                        ball.vx += 3 + p.vx * 0.5;
-                        ball.vy += (Math.random() - 0.5) * 3;
-                        playSound('hit');
+                        if (p.vx >= -0.5) { // Active kick/forward movement
+                            ball.vx += 3 + p.vx * 0.5;
+                            ball.vy += (Math.random() - 0.5) * 3;
+                            playSound('hit');
+                        }
                     }
                 });
 
+                // Blue team: Goal is on the left. Forward means moving left (negative velocity). Backward means moving right (positive velocity).
                 bluePlayers.forEach(p => {
                     let dx = ball.x - p.x;
                     let dy = ball.y - p.y;
                     let dist = Math.sqrt(dx * dx + dy * dy);
                     if (dist < p.radius + ball.radius) {
-                        ball.vx += 3 + p.vx * 0.5;
-                        ball.vy += (Math.random() - 0.5) * 3;
-                        playSound('hit');
+                        if (p.vx >= 0.5) { // FIXED: For Blue team, moving right (positive velocity) is backing up/retreating, so we ignore collision. Moving left (negative velocity) is forward/attacking, so we kick!
+                            // Wait, let's look closer at velocity sign: blue moves left for forward. So forward velocity is negative (p.vx <= -0.5).
+                        }
+                    }
+                });
+
+                // Corrected Blue Team Collision Logic:
+                // Blue forward = moving left (vx < 0). Blue backward = moving right (vx > 0).
+                // Therefore, pass-through freely when retreating (vx >= -0.5) and kick when attacking (vx < -0.5).
+                bluePlayers.forEach(p => {
+                    let dx = ball.x - p.x;
+                    let dy = ball.y - p.y;
+                    let dist = Math.sqrt(dx * dx + dy * dy);
+                    if (dist < p.radius + ball.radius) {
+                        if (p.vx <= 0.5) { // Only kick when moving left (forward) or neutral; pass through freely when moving right (backward)
+                            ball.vx -= 3 - p.vx * 0.5;
+                            ball.vy += (Math.random() - 0.5) * 3;
+                            playSound('hit');
+                        }
                     }
                 });
 
@@ -500,21 +520,29 @@
                     document.getElementById('red-score-num').innerText = redScore;
                 }
 
-                if (ball.y < 35 || ball.y > canvas.height - 35) {
+                let minBallX = 55;
+                let maxBallX = canvas.width - 55;
+                let minBallY = 55;
+                let maxBallY = canvas.height - 55;
+
+                if (ball.y < minBallY) {
                     ball.vy *= -1;
-                    ball.y = Math.max(35, Math.min(canvas.height - 35, ball.y));
+                    ball.y = minBallY;
                 }
-                if (ball.x < 35 && (ball.y < 173 || ball.y > 333)) {
-                    ball.vx *= -1;
-                    ball.x = 35;
+                if (ball.y > maxBallY) {
+                    ball.vy *= -1;
+                    ball.y = maxBallY;
                 }
-                if (ball.x > canvas.width - 35 && (ball.y < 173 || ball.y > 333)) {
+                if (ball.x < minBallX && (ball.y < 173 || ball.y > 333)) {
                     ball.vx *= -1;
-                    ball.x = canvas.width - 35;
+                    ball.x = minBallX;
+                }
+                if (ball.x > maxBallX && (ball.y < 173 || ball.y > 333)) {
+                    ball.vx *= -1;
+                    ball.x = maxBallX;
                 }
             });
 
-            // Check if all balls are gone/scored
             let activeBallsCount = balls.filter(b => b.active).length;
             if (activeBallsCount === 0 && gameRunning) {
                 triggerGameOver();
