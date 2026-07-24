@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Ball Rush!</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #222;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            overflow: hidden;
+            font-family: 'Arial Rounded MT Bold', sans-serif;
+            touch-action: none;
+        }
+
+        #game-wrapper {
+            display: flex;
+            flex-direction: column;
+            width: 95vw;
+            max-width: 950px;
+        }
+
+        #scoreboard {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #0f172a;
+            border: 4px solid #fff;
+            border-bottom: none;
+            border-top-left-radius: 16px;
+            border-top-right-radius: 16px;
+            padding: 8px 20px;
+            color: white;
+            box-shadow: 0 -5px 15px rgba(0,0,0,0.3);
+        }
+
+        .team-score {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            font-size: 14px;
+            font-weight: bold;
+            letter-spacing: 1px;
+        }
+
+        #dracula-side { color: #ff4757; }
+        #ninja-side { color: #1e90ff; }
+
+        .score-num {
+            font-size: 24px;
+            color: #fff;
+            margin-top: 2px;
+        }
+
+        #timer-badge {
+            background: #1e293b;
+            border: 2px solid #f59e0b;
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-size: 18px;
+            font-family: monospace;
+            font-weight: bold;
+            color: #fef08a;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.5);
+        }
+
+        #field-layout {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #50c878;
+            border: 6px solid #fff;
+            border-top: none;
+            border-bottom-left-radius: 16px;
+            border-bottom-right-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+            padding: 10px;
+            position: relative;
+        }
+
+        #game-container {
+            position: relative;
+            width: calc(100% - 180px);
+            aspect-ratio: 16 / 9;
+            background: #50c878;
+            border: 4px solid rgba(255, 255, 255, 0.6);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .push-btn {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            font-size: 18px;
+            font-weight: bold;
+            color: white;
+            border: none;
+            cursor: pointer;
+            outline: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4), inset 0 4px 6px rgba(255, 255, 255, 0.4), inset 0 -4px 6px rgba(0, 0, 0, 0.4);
+            transition: transform 0.05s, box-shadow 0.05s;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .push-btn:active {
+            transform: scale(0.92);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4), inset 0 2px 3px rgba(255, 255, 255, 0.4);
+        }
+
+        #red-btn {
+            background: radial-gradient(circle at 35% 35%, #ff6b81, #ff4757 60%, #c2182b 100%);
+        }
+
+        #blue-btn {
+            background: radial-gradient(circle at 35% 35%, #4dabf7, #1e90ff 60%, #0c4a8a 100%);
+        }
+
+        #game-over-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.75);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+            border-bottom-left-radius: 16px;
+            border-bottom-right-radius: 16px;
+        }
+
+        #winner-text {
+            font-size: 32px;
+            color: #fef08a;
+            margin-bottom: 20px;
+            font-weight: bold;
+            letter-spacing: 2px;
+            text-align: center;
+            text-shadow: 0 4px 10px rgba(0,0,0,0.5);
+        }
+
+        #replay-btn {
+            background: #f59e0b;
+            color: #fff;
+            border: none;
+            padding: 12px 28px;
+            font-size: 20px;
+            font-weight: bold;
+            border-radius: 30px;
+            cursor: pointer;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+            transition: transform 0.1s, background 0.1s;
+        }
+
+        #replay-btn:hover {
+            background: #d97706;
+            transform: scale(1.05);
+        }
+
+        #replay-btn:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-wrapper">
+        <div id="scoreboard">
+            <div id="dracula-side" class="team-score">
+                DRACULA
+                <span id="red-score-num" class="score-num">0</span>
+            </div>
+            <div id="timer-badge">1:00</div>
+            <div id="ninja-side" class="team-score">
+                NINJA
+                <span id="blue-score-num" class="score-num">0</span>
+            </div>
+        </div>
+
+        <div id="field-layout">
+            <button id="red-btn" class="push-btn" ontouchstart="pressTeam('red')" onclick="pressTeam('red')">
+                <span>PUSH</span>
+                <span style="font-size: 22px; margin-top: 2px;">🧛</span>
+            </button>
+
+            <div id="game-container">
+                <canvas id="gameCanvas"></canvas>
+            </div>
+
+            <button id="blue-btn" class="push-btn" ontouchstart="pressTeam('blue')" onclick="pressTeam('blue')">
+                <span>PUSH</span>
+                <span style="font-size: 22px; margin-top: 2px;">🥷</span>
+            </button>
+
+            <div id="game-over-overlay">
+                <div id="winner-text">TIME'S UP!</div>
+                <button id="replay-btn" onclick="resetGame()">PLAY AGAIN</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Web Audio API Synthesizer (Zero external file dependencies, instantly loads, 100% free)
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playSound(type) {
+            initAudio();
+            if (!audioCtx) return;
+
+            let osc = audioCtx.createOscillator();
+            let gainNode = audioCtx.createGain();
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            let now = audioCtx.currentTime;
+
+            if (type === 'push') {
+                // Short quick punchy slide
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.exponentialRampToValueAtTime(40, now + 0.1);
+                gainNode.gain.setValueAtTime(0.15, now);
+                gainNode.gain.linearRampToValueAtTime(0.01, now + 0.1);
+                osc.start(now);
+                osc.stop(now + 0.1);
+            } else if (type === 'hit') {
+                // Short soft click for ball collision
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(300, now);
+                osc.frequency.exponentialRampToValueAtTime(80, now + 0.05);
+                gainNode.gain.setValueAtTime(0.05, now);
+                gainNode.gain.linearRampToValueAtTime(0.01, now + 0.05);
+                osc.start(now);
+                osc.stop(now + 0.05);
+            } else if (type === 'goal') {
+                // Triumphant rising chime
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(220, now);
+                osc.frequency.setValueAtTime(330, now + 0.1);
+                osc.frequency.setValueAtTime(440, now + 0.2);
+                osc.frequency.setValueAtTime(660, now + 0.3);
+                gainNode.gain.setValueAtTime(0.1, now);
+                gainNode.gain.linearRampToValueAtTime(0.01, now + 0.5);
+                osc.start(now);
+                osc.stop(now + 0.5);
+            } else if (type === 'gameover') {
+                // Game over descending tones
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(300, now);
+                osc.frequency.exponentialRampToValueAtTime(100, now + 0.4);
+                gainNode.gain.setValueAtTime(0.15, now);
+                gainNode.gain.linearRampToValueAtTime(0.01, now + 0.4);
+                osc.start(now);
+                osc.stop(now + 0.4);
+            }
+        }
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        canvas.width = 900;
+        canvas.height = 506;
+
+        let redScore = 0;
+        let blueScore = 0;
+        let timeLeft = 60;
+        let gameRunning = true;
+
+        let redPlayers = [];
+        for(let i = 0; i < 10; i++) {
+            redPlayers.push({
+                x: 100 + (Math.random() * 40 - 20),
+                y: 60 + (i * 42),
+                radius: 17,
+                vx: 0,
+                vy: 0
+            });
+        }
+
+        let bluePlayers = [];
+        for(let i = 0; i < 10; i++) {
+            bluePlayers.push({
+                x: 800 + (Math.random() * 40 - 20),
+                y: 60 + (i * 42),
+                radius: 17,
+                vx: 0,
+                vy: 0
+            });
+        }
+
+        let balls = [];
+        for(let i = 0; i < 25; i++) {
+            balls.push({
+                x: 450 + (Math.random() * 200 - 100),
+                y: 253 + (Math.random() * 160 - 80),
+                radius: 11,
+                vx: 0,
+                vy: 0,
+                active: true
+            });
+        }
+
+        function pressTeam(team) {
+            if (!gameRunning) return;
+            playSound('push');
+            if (team === 'red') {
+                redPlayers.forEach(p => { p.vx += 8 + Math.random() * 4; });
+            } else {
+                bluePlayers.forEach(p => { p.vx -= 8 + Math.random() * 4; });
+            }
+        }
+
+        function resetGame() {
+            redScore = 0;
+            blueScore = 0;
+            timeLeft = 60;
+            gameRunning = true;
+
+            document.getElementById('red-score-num').innerText = redScore;
+            document.getElementById('blue-score-num').innerText = blueScore;
+            document.getElementById('timer-badge').innerText = '1:00';
+            document.getElementById('game-over-overlay').style.display = 'none';
+
+            redPlayers.forEach((p, i) => {
+                p.x = 100 + (Math.random() * 40 - 20);
+                p.y = 60 + (i * 42);
+                p.vx = 0;
+                p.vy = 0;
+            });
+
+            bluePlayers.forEach((p, i) => {
+                p.x = 800 + (Math.random() * 40 - 20);
+                p.y = 60 + (i * 42);
+                p.vx = 0;
+                p.vy = 0;
+            });
+
+            balls.forEach(b => {
+                b.x = 450 + (Math.random() * 200 - 100);
+                b.y = 253 + (Math.random() * 160 - 80);
+                b.vx = 0;
+                b.vy = 0;
+                b.active = true;
+            });
+        }
+
+        function update() {
+            if (!gameRunning) return;
+
+            redPlayers.forEach(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vx *= 0.92;
+                p.vy *= 0.92;
+                p.x += (120 - p.x) * 0.005;
+
+                if (p.x < 50) { p.x = 50; p.vx *= -0.5; }
+                if (p.x > canvas.width - 50) { p.x = canvas.width - 50; p.vx *= -0.5; }
+                if (p.y < 40) p.y = 40;
+                if (p.y > canvas.height - 40) p.y = canvas.height - 40;
+            });
+
+            bluePlayers.forEach(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vx *= 0.92;
+                p.vy *= 0.92;
+                p.x += (780 - p.x) * 0.005;
+
+                if (p.x < 50) { p.x = 50; p.vx *= -0.5; }
+                if (p.x > canvas.width - 50) { p.x = canvas.width - 50; p.vx *= -0.5; }
+                if (p.y < 40) p.y = 40;
+                if (p.y > canvas.height - 40) p.y = canvas.height - 40;
+            });
+
+            balls.forEach((ball) => {
+                if (!ball.active) return;
+
+                ball.x += ball.vx;
+                ball.y += ball.vy;
+                ball.vx *= 0.96; 
+                ball.vy *= 0.96;
+
+                redPlayers.forEach(p => {
+                    let dx = ball.x - p.x;
+                    let dy = ball.y - p.y;
+                    let dist = Math.sqrt(dx * dx + dy * dy);
+                    if (dist < p.radius + ball.radius) {
+                        ball.vx += 3 + p.vx * 0.5;
+                        ball.vy += (Math.random() - 0.5) * 3;
+                        playSound('hit');
+                    }
+                });
+
+                bluePlayers.forEach(p => {
+                    let dx = ball.x - p.x;
+                    let dy = ball.y - p.y;
+                    let dist = Math.sqrt(dx * dx + dy * dy);
+                    if (dist < p.radius + ball.radius) {
+                        ball.vx -= 3 + Math.abs(p.vx) * 0.5;
+                        ball.vy += (Math.random() - 0.5) * 3;
+                        playSound('hit');
+                    }
+                });
+
+                if (ball.x < 50 && ball.y > 173 && ball.y < 333) {
+                    blueScore++;
+                    ball.active = false;
+                    playSound('goal');
+                    document.getElementById('blue-score-num').innerText = blueScore;
+                } else if (ball.x > canvas.width - 50 && ball.y > 173 && ball.y < 333) {
+                    redScore++;
+                    ball.active = false;
+                    playSound('goal');
+                    document.getElementById('red-score-num').innerText = redScore;
+                }
+
+                if (ball.y < 35 || ball.y > canvas.height - 35) {
+                    ball.vy *= -1;
+                    ball.y = Math.max(35, Math.min(canvas.height - 35, ball.y));
+                }
+                if (ball.x < 35 && (ball.y < 173 || ball.y > 333)) {
+                    ball.vx *= -1;
+                    ball.x = 35;
+                }
+                if (ball.x > canvas.width - 35 && (ball.y < 173 || ball.y > 333)) {
+                    ball.vx *= -1;
+                    ball.x = canvas.width - 35;
+                }
+            });
+        }
+
+        function drawGoal(x, isRightSide) {
+            let goalWidth = 25;
+            let goalHeight = 160;
+            let goalY = canvas.height / 2 - goalHeight / 2;
+
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+            ctx.fillRect(isRightSide ? x - goalWidth : x, goalY, goalWidth, goalHeight);
+
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+            ctx.lineWidth = 1.5;
+            
+            for (let i = 0; i <= goalWidth; i += 6) {
+                let lineX = isRightSide ? x - goalWidth + i : x + i;
+                ctx.beginPath();
+                ctx.moveTo(lineX, goalY);
+                ctx.lineTo(lineX, goalY + goalHeight);
+                ctx.stroke();
+            }
+            for (let j = 0; j <= goalHeight; j += 6) {
+                ctx.beginPath();
+                ctx.moveTo(isRightSide ? x - goalWidth : x, goalY + j);
+                ctx.lineTo(isRightSide ? x : x + goalWidth, goalY + j);
+                ctx.stroke();
+            }
+
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(isRightSide ? x - goalWidth : x, goalY, goalWidth, goalHeight);
+        }
+
+        function drawField() {
+            ctx.fillStyle = '#50c878';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(30, 30, canvas.width - 60, canvas.height - 60);
+
+            ctx.beginPath();
+            ctx.moveTo(canvas.width / 2, 30);
+            ctx.lineTo(canvas.width / 2, canvas.height - 30);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(canvas.width / 2, canvas.height / 2, 70, 0, Math.PI * 2);
+            ctx.stroke();
+
+            drawGoal(30, false);
+            drawGoal(canvas.width - 30, true);
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawField();
+
+            ctx.save();
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.3)';
+            ctx.shadowBlur = 4;
+            ctx.shadowOffsetX = 1;
+            ctx.shadowOffsetY = 2;
+
+            redPlayers.forEach(p => {
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fillStyle = '#ff4757';
+                ctx.fill();
+
+                ctx.shadowColor = 'transparent';
+                ctx.font = '16px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('🧛', p.x, p.y + 1);
+            });
+
+            bluePlayers.forEach(p => {
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.3)';
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fillStyle = '#1e90ff';
+                ctx.fill();
+
+                ctx.shadowColor = 'transparent';
+                ctx.font = '16px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('🥷', p.x, p.y + 1);
+            });
+
+            balls.forEach(b => {
+                if (b.active) {
+                    ctx.shadowColor = 'transparent';
+                    ctx.font = '22px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('⚽', b.x, b.y);
+                }
+            });
+            ctx.restore();
+        }
+
+        function gameLoop() {
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        setInterval(() => {
+            if (gameRunning && timeLeft > 0) {
+                timeLeft--;
+                let mins = Math.floor(timeLeft / 60);
+                let secs = timeLeft % 60;
+                document.getElementById('timer-badge').innerText = `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+
+                if (timeLeft === 0) {
+                    gameRunning = false;
+                    playSound('gameover');
+                    
+                    let winnerMessage = "";
+                    if (redScore > blueScore) {
+                        winnerMessage = "🧛 DRACULA WINS! 🧛";
+                    } else if (blueScore > redScore) {
+                        winnerMessage = "🥷 NINJA WINS! 🥷";
+                    } else {
+                        winnerMessage = "🤝 IT'S A TIE! 🤝";
+                    }
+
+                    document.getElementById('winner-text').innerText = winnerMessage;
+                    document.getElementById('game-over-overlay').style.display = 'flex';
+                }
+            }
+        }, 1000);
+
+        gameLoop();
+    </script>
+</body>
+</html>
